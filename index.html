@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="めくり単語">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>めくり単語カード</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* 方眼ノートの上に白いカードを1枚置き、答えは付箋色のシールで隠す。丸つけは赤ペン。 */
+:root{
+  --paper:#eef1f6; --grid:#dbe1ec; --card:#ffffff; --ink:#1d2433; --sub:#5b6577;
+  --line:#cfd6e3; --accent:#2447c9; --on-accent:#ffffff;
+  --sticker:#ffd84a; --sticker-back:#f4eccb; --on-sticker:#3a2f00;
+  --maru:#e23b2e; --batsu:#3b4a6b;
+  --display:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;
+  --body:"Hiragino Sans","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#12161f; --grid:#1b2130; --card:#1f2636; --ink:#e9edf5; --sub:#9aa5b8;
+    --line:#2f394d; --accent:#8fa8ff; --on-accent:#0d1430;
+    --sticker:#e6c13a; --sticker-back:#b9ab6c; --on-sticker:#2a2200;
+    --maru:#ff6b5e; --batsu:#a9b9dd; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#12161f; --grid:#1b2130; --card:#1f2636; --ink:#e9edf5; --sub:#9aa5b8;
+  --line:#2f394d; --accent:#8fa8ff; --on-accent:#0d1430;
+  --sticker:#e6c13a; --sticker-back:#b9ab6c; --on-sticker:#2a2200;
+  --maru:#ff6b5e; --batsu:#a9b9dd; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;
+  color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;
+  -webkit-text-size-adjust:100%;
+}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#app{height:100%}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:20px}
+h1{font-family:var(--display);font-weight:900;font-size:26px;margin:0;line-height:1.3}
+h2{font-family:var(--display);font-weight:700;font-size:18px;margin:0}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.date{color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile b{display:block;font-family:var(--display);font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--sub)}
+.tile.main{background:var(--sticker);border-color:transparent;color:var(--on-sticker)}
+.tile.main span{color:var(--on-sticker)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 16px;min-height:44px;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.small{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.spread{justify-content:space-between}
+.sub{color:var(--sub);font-size:14px;margin:0}
+.warn{background:var(--sticker);color:var(--on-sticker);border-radius:10px;padding:10px 14px;font-size:14px;margin:0}
+.unit{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.unit:first-of-type{border-top:0;padding-top:0}
+.unit .name{font-weight:600}
+.unit .info{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--grid);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;border:1px solid var(--line);white-space:nowrap}
+.chip.star{background:var(--maru);border-color:var(--maru);color:#fff}
+.chip.rev{border-color:var(--batsu);color:var(--batsu)}
+.nav{display:flex;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--sub);font-weight:600;border-top:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+textarea,input[type=text],input[type=number]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:4px}
+details summary{cursor:pointer;font-weight:600}
+
+/* 出題画面 */
+.play{height:100%;max-width:560px;margin:0 auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.playbar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.playbar .count{font-family:var(--display);font-weight:700}
+.stage{flex:1;min-height:0;position:relative;display:flex}
+.card{flex:1;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 24px rgba(20,30,60,.14);
+  display:flex;flex-direction:column;overflow:hidden;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
+.face{flex:1 1 45%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:20px;text-align:center;min-height:0}
+.meta{font-size:13px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.word{font-family:var(--display);font-weight:900;font-size:clamp(34px,8vw,52px);line-height:1.25;overflow-wrap:anywhere}
+.answer{flex:1 1 55%;position:relative;border-top:2px dashed var(--line);padding:18px 20px;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:0;overflow:hidden}
+.mean{font-family:var(--display);font-weight:700;font-size:clamp(20px,4.6vw,26px);line-height:1.45}
+.note{font-size:15px;color:var(--sub);line-height:1.6}
+.sticker{position:absolute;inset:0;background:var(--sticker);color:var(--on-sticker);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  font-family:var(--display);font-weight:700;clip-path:inset(0 0 calc(var(--p,0)*100%) 0)}
+.sticker .arrow{font-size:28px;line-height:1}
+.curl{position:absolute;left:0;right:0;bottom:calc(var(--p,0)*100%);height:var(--c,0px);
+  background:linear-gradient(to top,var(--sticker-back),color-mix(in srgb,var(--sticker-back) 70%,#000));box-shadow:0 8px 12px rgba(0,0,0,.22);pointer-events:none}
+.stamp{position:absolute;top:14px;font-family:var(--display);font-weight:900;font-size:64px;line-height:1;opacity:0;pointer-events:none}
+.stamp.ok{left:18px;color:var(--maru);transform:rotate(-12deg)}
+.stamp.ng{right:18px;color:var(--batsu);transform:rotate(12deg)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.controls .wide{grid-column:1/-1}
+.btn.ok{border-color:var(--maru);color:var(--maru);border-width:2px}
+.btn.ng{border-color:var(--batsu);color:var(--batsu);border-width:2px}
+.hint{text-align:center;font-size:13px;color:var(--sub);margin:0;min-height:1.6em}
+.toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);font-family:var(--display);font-weight:900;font-size:44px;color:var(--maru);pointer-events:none;animation:pop .9s ease-out forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,10px)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-40px)}}
+.dialog{position:fixed;inset:0;background:rgba(10,14,24,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.dialog .panel{max-width:420px;width:100%}
+@media (prefers-reduced-motion:reduce){.toast{animation:none;opacity:0}}
+@media (max-width:420px){.tile b{font-size:22px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+//CORE-START
+const Core = (() => {
+  const pad = n => String(n).padStart(2, '0');
+  const fmt = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  // 日付は朝4時で切り替える（夜更かしして0時を過ぎても「同じ日」にするため）
+  function today(now) { return fmt(new Date((now == null ? Date.now() : now) - 4 * 3600e3)); }
+  function addDays(s, n) { const a = s.split('-').map(Number); return fmt(new Date(a[0], a[1] - 1, a[2] + n)); }
+  function blank() { return { v: 1, cards: {}, lap: {}, laps: {}, pts: { total: 0, days: {} }, spent: [], first: { ok: 0, ng: 0 } }; }
+  function st(save, id) { return save.cards[id] || { s: 0, due: null, ever: false, wrong: 0, last: null }; }
+  // s: 0=通常 1=復習リスト（マークなし） 2=復習リスト（☆）
+  function judge(save, id, unitId, correct, day) {
+    const c = Object.assign({}, st(save, id)); const from = c.s; let pts = 0;
+    const done = () => { const a = save.lap[unitId] || (save.lap[unitId] = []); if (!a.includes(id)) a.push(id); };
+    if (correct) {
+      if (c.s === 0) { pts = 1; done(); save.first.ok++; }
+      else if (c.s === 1) { pts = 2; c.s = 0; c.due = null; done(); }
+      else { pts = 2; c.s = 1; c.due = addDays(day, 1); }
+    } else {
+      if (c.s === 0) { c.s = 1; c.ever = true; save.first.ng++; }
+      else if (c.s === 1) { c.s = 2; }
+      c.due = addDays(day, 1); c.wrong++; c.last = day;
+    }
+    save.cards[id] = c;
+    if (pts) { save.pts.total += pts; save.pts.days[day] = (save.pts.days[day] || 0) + pts; }
+    return { pts, from, to: c.s };
+  }
+  function progress(save, unit) {
+    const pool = unit.cards.filter(c => st(save, c.id).s === 0);
+    const doneIds = save.lap[unit.id] || [];
+    const rest = pool.filter(c => !doneIds.includes(c.id));
+    return { pool, rest, total: unit.cards.length, review: unit.cards.length - pool.length, lap: (save.laps[unit.id] || 0) + 1 };
+  }
+  // 出題するカード。残りがなければ一巡したとみなして次の周を始める
+  function startQueue(save, unit) {
+    const p = progress(save, unit);
+    if (p.rest.length || !p.pool.length) return p.rest;
+    save.lap[unit.id] = []; save.laps[unit.id] = (save.laps[unit.id] || 0) + 1;
+    return p.pool;
+  }
+  function dueIds(save, day) { return Object.keys(save.cards).filter(id => { const c = save.cards[id]; return c.s >= 1 && c.due && c.due <= day; }); }
+  function wrongToday(save, day) { return Object.keys(save.cards).filter(id => save.cards[id].last === day); }
+  function balance(save) { return save.pts.total - save.spent.reduce((a, x) => a + x.p, 0); }
+  return { today, addDays, blank, st, judge, progress, startQueue, dueIds, wrongToday, balance };
+})();
+//CORE-END
+
+// ---- 単語データ（暗号化して data/cards.enc.json に置いてある。合言葉で復号する） ----
+let UNITS = [];
+const INDEX = {};
+const PASSKEY = 'mekuri-pass';
+function b64(t) { const bin = atob(t), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+let encCache = null;
+async function unlock(pass) {
+  if (!window.crypto || !crypto.subtle) throw new Error('nocrypto');
+  if (!encCache) { const r = await fetch('data/cards.enc.json'); if (!r.ok) throw new Error('nodata'); encCache = await r.json(); }
+  const j = encCache;
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(j.salt), iterations: j.iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  let pt; try { pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(j.iv) }, key, b64(j.ct)); } catch (e) { throw new Error('badpass'); }
+  const data = JSON.parse(new TextDecoder().decode(pt));
+  UNITS = data.units.slice();
+  const rows = data.target || [];
+  for (let i = 0; i < rows.length; i += 100) {
+    const part = rows.slice(i, i + 100);
+    const g = i < 800 ? 'ターゲット1900 Part 1（1〜800）' : i < 1500 ? 'ターゲット1900 Part 2（801〜1500）' : 'ターゲット1900 Part 3（1501〜1900）';
+    UNITS.push({ id: 't-' + (i / 100 + 1), group: g, name: part[0][0] + '〜' + part[part.length - 1][0],
+      cards: part.map(r => ({ id: 't' + String(r[0]).padStart(4, '0'), q: String(r[1]), a: String(r[2]), n: '' })) });
+  }
+  UNITS.forEach(u => u.cards.forEach(c => { INDEX[c.id] = { card: c, unit: u }; }));
+}
+
+// ---- 保存 ----
+const KEY = 'mekuri-cards-v1';
+let storageOK = true;
+let save = Core.blank();
+try { const raw = localStorage.getItem(KEY); if (raw) save = Object.assign(Core.blank(), JSON.parse(raw)); } catch (e) { storageOK = false; }
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { storageOK = false; } }
+
+// ---- 画面 ----
+const app = document.getElementById('app');
+let view = 'lock', session = null, listTab = 'review', dialog = null, lockMsg = '', lockBusy = false;
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (props || {})) {
+    const v = props[k];
+    if (k === 'class') e.className = v; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(k => { if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k))); });
+  return e;
+}
+function go(v) { view = v; render(); window.scrollTo(0, 0); }
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function render() {
+  const v = view === 'lock' ? lockView() : view === 'play' ? playView() : view === 'done' ? doneView() : view === 'lists' ? listsView() : view === 'points' ? pointsView() : view === 'data' ? dataView() : homeView();
+  app.replaceChildren(v);
+  if (dialog) app.append(dialog);
+  if (view === 'play') bindCard();
+}
+function lockError(e) {
+  return e.message === 'badpass' ? '合言葉が違います。大文字と小文字、数字を確かめて、もう一度入れてください。'
+    : e.message === 'nocrypto' ? 'このブラウザでは開けません。Safariで https から始まるURLを開いてください。'
+    : '単語データを読み込めませんでした。通信を確かめて、もう一度試してください。';
+}
+function lockView() {
+  const inp = h('input', { type: 'text', id: 'pass', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', disabled: lockBusy });
+  const submit = async e => {
+    e.preventDefault(); const p = inp.value.trim(); if (!p || lockBusy) return;
+    lockBusy = true; lockMsg = '確かめています…'; render();
+    try { await unlock(p); try { localStorage.setItem(PASSKEY, p); } catch (_) { storageOK = false; } lockBusy = false; lockMsg = ''; go('home'); }
+    catch (err) { lockBusy = false; lockMsg = lockError(err); render(); }
+  };
+  return h('div', { class: 'wrap' }, h('h1', null, 'めくり単語カード'),
+    h('form', { class: 'panel', onsubmit: submit },
+      h('label', { for: 'pass' }, '合言葉', inp),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit', disabled: lockBusy }, '開く')),
+      h('p', { class: 'sub' }, lockMsg || '合言葉を入れると単語カードが開きます。一度入れると、この端末では次から聞かれません。')));
+}
+function chipFor(s) { return s === 2 ? h('span', { class: 'chip star' }, '☆ 2回以上ミス') : s === 1 ? h('span', { class: 'chip rev' }, '復習') : null; }
+
+function homeView() {
+  const day = Core.today();
+  const due = Core.dueIds(save, day).filter(id => INDEX[id]);
+  const onList = Object.keys(save.cards).filter(id => save.cards[id].s >= 1 && INDEX[id]).length;
+  const look = Core.wrongToday(save, day).filter(id => INDEX[id]);
+  const groups = {};
+  UNITS.forEach(u => { (groups[u.group] = groups[u.group] || []).push(u); });
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'head' }, h('h1', null, 'めくり単語カード'), h('span', { class: 'date' }, day.replace(/-/g, '/'))),
+    storageOK ? null : h('p', { class: 'warn' }, 'このブラウザでは記録を保存できません。閉じると記録が消えます。「記録の書き出し」で控えを取ってください。'),
+    h('section', { class: 'panel' },
+      h('div', { class: 'tiles' },
+        h('div', { class: 'tile main' }, h('b', null, save.pts.days[day] || 0), h('span', null, '今日のポイント')),
+        h('div', { class: 'tile' }, h('b', null, save.pts.total), h('span', null, '累計')),
+        h('div', { class: 'tile' }, h('b', null, Core.balance(save)), h('span', null, '残り（使える分）'))),
+      h('div', { class: 'row spread' },
+        h('p', { class: 'sub' }, '初回で正解 ' + save.first.ok + '枚／初回で間違い ' + save.first.ng + '枚'),
+        h('button', { class: 'btn small', onclick: () => go('points') }, 'ポイントを使う'))),
+    h('section', { class: 'panel' },
+      h('h2', null, '復習'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn primary', disabled: !due.length, onclick: () => start('review') }, '今日の復習を始める（' + due.length + '枚）'),
+        h('button', { class: 'btn', disabled: !look.length, onclick: () => start('look') }, '今日間違えたカードを見直す（' + look.length + '枚）')),
+      h('p', { class: 'sub' }, due.length ? '復習は正解で2ポイント。新しいカードより先にやるのがおすすめです。'
+        : onList ? '復習リストに' + onList + '枚あります。間違えた次の日から出題されます。' : '復習リストは空です。'),
+      h('p', { class: 'sub' }, '見直しはポイントも☆も変わりません。')),
+    Object.keys(groups).map(g => h('section', { class: 'panel' }, h('h2', null, g), groups[g].map(unitRow))),
+    h('div', { class: 'nav' },
+      h('button', { class: 'btn', onclick: () => go('lists') }, '復習リスト・過去に間違ったリスト'),
+      h('button', { class: 'btn', onclick: () => go('data') }, '記録の書き出し・読み込み')),
+    h('details', { class: 'panel' }, h('summary', null, '使い方とポイントのルール'),
+      h('p', { class: 'sub' }, 'カードを上にスライドするとシールがはがれて答えが出ます。右にスライドで正解、左にスライドで間違い。迷ったら左です。'),
+      h('div', { class: 'scroll' }, h('table', null,
+        h('tr', null, h('th', null, 'カード'), h('th', null, '正解'), h('th', null, '間違い')),
+        h('tr', null, h('td', null, '通常'), h('td', null, '1ポイント'), h('td', null, '0ポイント。復習リストへ')),
+        h('tr', null, h('td', null, '復習（マークなし）'), h('td', null, '2ポイント。復習リストから外れる'), h('td', null, '0ポイント。☆が付く')),
+        h('tr', null, h('td', null, '復習（☆）'), h('td', null, '2ポイント。☆が外れる'), h('td', null, '0ポイント。☆のまま')))),
+      h('p', { class: 'sub' }, '復習リストのカードは次の日から出題されます。日付は朝4時に切り替わります。')));
+}
+function unitRow(u) {
+  const p = Core.progress(save, u), done = p.pool.length - p.rest.length;
+  const lapDone = p.pool.length > 0 && p.rest.length === 0;
+  const label = !p.pool.length ? 'すべて復習リスト' : lapDone ? (p.lap + 1) + '周目を始める' : done ? '続きから' : '始める';
+  return h('div', { class: 'unit' },
+    h('div', null, h('div', { class: 'name' }, u.name),
+      h('div', { class: 'info' }, p.lap + '周目　正解 ' + done + '／' + p.pool.length + '枚' + (p.review ? '　復習リスト ' + p.review + '枚' : '') + (lapDone ? '　一巡しました' : ''))),
+    h('button', { class: 'btn' + (lapDone ? '' : ' primary'), disabled: !p.pool.length, onclick: () => start('unit', u) }, label),
+    h('div', { class: 'bar' }, h('i', { style: 'width:' + (p.pool.length ? Math.round(done / p.pool.length * 100) : 0) + '%' })));
+}
+
+// ---- 出題 ----
+function start(mode, unit) {
+  const day = Core.today(); let ids;
+  if (mode === 'unit') ids = Core.startQueue(save, unit).map(c => c.id);
+  else if (mode === 'review') ids = Core.dueIds(save, day);
+  else ids = Core.wrongToday(save, day);
+  ids = shuffle(ids.filter(id => INDEX[id]));
+  if (!ids.length) return;
+  if (mode === 'unit') persist();
+  session = { mode, title: mode === 'unit' ? unit.name : mode === 'review' ? '今日の復習' : '見直し', queue: ids, i: 0, ok: 0, ng: 0, gained: 0, undo: null, shown: false, toast: null };
+  go('play');
+}
+function playView() {
+  const s = session, ref = INDEX[s.queue[s.i]], c = ref.card, state = Core.st(save, c.id).s;
+  const look = s.mode === 'look';
+  const controls = !s.shown
+    ? [h('button', { class: 'btn primary wide', onclick: reveal }, '答えを見る（上にスライド）')]
+    : look ? [h('button', { class: 'btn primary wide', onclick: () => commit(null) }, '次へ')]
+    : [h('button', { class: 'btn ng', onclick: () => fly(false) }, '← × 間違い'), h('button', { class: 'btn ok', onclick: () => fly(true) }, '○ 正解 →')];
+  return h('div', { class: 'play' },
+    h('div', { class: 'playbar' },
+      h('button', { class: 'btn small', onclick: () => { session.toast = null; go(s.i ? 'done' : 'home'); } }, '終了'),
+      h('span', { class: 'count' }, s.title + '　' + (s.i + 1) + '／' + s.queue.length),
+      h('button', { class: 'btn small', disabled: !s.undo, onclick: undo }, 'ひとつ戻す')),
+    h('div', { class: 'stage' },
+      h('article', { class: 'card', id: 'card', style: '--p:' + (s.shown ? 1 : 0) },
+        h('div', { class: 'face' },
+          h('div', { class: 'meta' }, ref.unit.group + '　' + ref.unit.name, look ? h('span', { class: 'chip' }, '見直し') : chipFor(state)),
+          h('div', { class: 'word' }, c.q)),
+        h('div', { class: 'answer' },
+          h('div', { class: 'mean', 'aria-hidden': s.shown ? null : 'true' }, c.a),
+          c.n ? h('div', { class: 'note', 'aria-hidden': s.shown ? null : 'true' }, c.n) : null,
+          h('div', { class: 'sticker' }, h('span', { class: 'arrow' }, '↑'), h('span', null, '上にスライドしてはがす')),
+          h('div', { class: 'curl' })),
+        h('div', { class: 'stamp ok' }, '○'), h('div', { class: 'stamp ng' }, '×')),
+      s.toast ? h('div', { class: 'toast' }, s.toast) : null),
+    h('p', { class: 'hint' }, !s.shown ? '意味を口に出してから、シールをはがします' : look ? '左右どちらにスライドしても次へ進みます' : '右にスライドで正解、左にスライドで間違い'),
+    h('div', { class: 'controls' }, controls));
+}
+const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setPeel(el, p) { el.style.setProperty('--p', p); el.style.setProperty('--c', (Math.sin(Math.PI * p) * 26).toFixed(1) + 'px'); }
+function tweenPeel(el, from, to, then) {
+  if (reduce) { setPeel(el, to); then && then(); return; }
+  const t0 = performance.now(), dur = 220;
+  (function step(t) { const k = Math.min(1, (t - t0) / dur); setPeel(el, from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else then && then(); })(t0);
+}
+function reveal() {
+  if (!session || session.shown) return;
+  const el = document.getElementById('card'); const from = parseFloat(el.style.getPropertyValue('--p')) || 0;
+  session.shown = true; session.toast = null; tweenPeel(el, from, 1, render);
+}
+let busy = false;
+function fly(correct, dir) {
+  if (busy || !session.shown) return; busy = true;
+  const el = document.getElementById('card'); const sign = dir != null ? dir : (correct ? 1 : -1);
+  if (session.mode !== 'look') el.querySelector(correct ? '.stamp.ok' : '.stamp.ng').style.opacity = 1;
+  el.style.transition = reduce ? 'none' : 'transform .2s ease-in, opacity .2s ease-in';
+  el.style.transform = 'translateX(' + sign * 130 + '%) rotate(' + sign * 16 + 'deg)'; el.style.opacity = 0;
+  setTimeout(() => { busy = false; commit(session.mode === 'look' ? null : correct); }, reduce ? 0 : 200);
+}
+function commit(correct) {
+  const s = session, id = s.queue[s.i];
+  s.undo = { save: JSON.stringify(save), i: s.i, ok: s.ok, ng: s.ng, gained: s.gained };
+  s.toast = null;
+  if (correct !== null) {
+    const r = Core.judge(save, id, INDEX[id].unit.id, correct, Core.today());
+    if (correct) s.ok++; else s.ng++;
+    s.gained += r.pts; if (r.pts) s.toast = '+' + r.pts;
+    persist();
+  }
+  s.i++; s.shown = false;
+  if (s.i >= s.queue.length) go('done'); else render();
+}
+function undo() {
+  const s = session; if (!s || !s.undo) return;
+  save = JSON.parse(s.undo.save); persist();
+  s.i = s.undo.i; s.ok = s.undo.ok; s.ng = s.undo.ng; s.gained = s.undo.gained; s.undo = null; s.shown = false; s.toast = null;
+  view = 'play'; render();
+}
+function bindCard() {
+  const el = document.getElementById('card'); if (!el) return;
+  let sx = 0, sy = 0, axis = null, active = false, dx = 0, dy = 0;
+  el.addEventListener('pointerdown', e => { if (busy) return; active = true; axis = null; sx = e.clientX; sy = e.clientY; dx = dy = 0; el.style.transition = 'none'; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
+  el.addEventListener('pointermove', e => {
+    if (!active) return; dx = e.clientX - sx; dy = e.clientY - sy;
+    if (!axis && Math.hypot(dx, dy) > 8) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (!session.shown) {
+      if (axis === 'y') setPeel(el, Math.max(0, Math.min(1, -dy / 180)));
+      else if (axis === 'x') el.style.transform = 'translateX(' + dx * 0.12 + 'px)';
+    } else if (axis === 'x') {
+      el.style.transform = 'translate(' + dx + 'px,' + Math.abs(dx) * 0.05 + 'px) rotate(' + dx / 18 + 'deg)';
+      if (session.mode !== 'look') {
+        el.querySelector('.stamp.ok').style.opacity = Math.max(0, Math.min(1, dx / 100));
+        el.querySelector('.stamp.ng').style.opacity = Math.max(0, Math.min(1, -dx / 100));
+      }
+    }
+  });
+  const end = () => {
+    if (!active) return; active = false;
+    if (!session.shown) {
+      el.style.transition = 'transform .15s'; el.style.transform = '';
+      const p = parseFloat(el.style.getPropertyValue('--p')) || 0;
+      if (axis === 'y' && p > 0.3) reveal(); else tweenPeel(el, p, 0);
+    } else if (axis === 'x' && Math.abs(dx) > 90) {
+      fly(dx > 0, dx > 0 ? 1 : -1);
+    } else {
+      el.style.transition = 'transform .15s'; el.style.transform = '';
+      el.querySelectorAll('.stamp').forEach(x => { x.style.opacity = 0; });
+    }
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+document.addEventListener('keydown', e => {
+  if (view !== 'play' || dialog || busy) return;
+  if (!session.shown && (e.key === 'ArrowUp' || e.key === ' ')) { e.preventDefault(); reveal(); }
+  else if (session.shown && e.key === 'ArrowRight') { e.preventDefault(); session.mode === 'look' ? commit(null) : fly(true); }
+  else if (session.shown && e.key === 'ArrowLeft') { e.preventDefault(); session.mode === 'look' ? commit(null) : fly(false); }
+});
+function doneView() {
+  const s = session, day = Core.today(), look = Core.wrongToday(save, day).filter(id => INDEX[id]).length;
+  const finished = s.i >= s.queue.length;
+  return h('div', { class: 'wrap' },
+    h('h1', null, finished ? 'おつかれさま' : 'ここまでの結果'),
+    h('section', { class: 'panel' }, h('h2', null, s.title),
+      s.mode === 'look' ? h('p', { class: 'sub' }, s.i + '枚を見直しました。')
+        : h('div', { class: 'tiles' },
+          h('div', { class: 'tile main' }, h('b', null, '+' + s.gained), h('span', null, '今回のポイント')),
+          h('div', { class: 'tile' }, h('b', null, s.ok), h('span', null, '正解')),
+          h('div', { class: 'tile' }, h('b', null, s.ng), h('span', null, '間違い'))),
+      s.mode !== 'look' && s.ng ? h('p', { class: 'sub' }, '間違えたカードは復習リストに入りました。明日から出題されます。') : null),
+    h('div', { class: 'nav' },
+      s.mode !== 'look' && look ? h('button', { class: 'btn primary', onclick: () => start('look') }, '今日間違えたカードを見直す（' + look + '枚）') : null,
+      h('button', { class: 'btn', onclick: () => go('home') }, 'ホームへ')));
+}
+
+// ---- リスト ----
+function listsView() {
+  const day = Core.today();
+  const ids = Object.keys(save.cards).filter(id => INDEX[id] && (listTab === 'review' ? save.cards[id].s >= 1 : save.cards[id].ever));
+  ids.sort((a, b) => save.cards[b].s - save.cards[a].s || save.cards[b].wrong - save.cards[a].wrong);
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'head' }, h('h1', null, listTab === 'review' ? '復習リスト' : '過去に間違ったリスト'), h('button', { class: 'btn small', onclick: () => go('home') }, 'ホームへ')),
+    h('div', { class: 'nav' },
+      h('button', { class: 'btn' + (listTab === 'review' ? ' primary' : ''), onclick: () => { listTab = 'review'; render(); } }, '復習リスト'),
+      h('button', { class: 'btn' + (listTab === 'ever' ? ' primary' : ''), onclick: () => { listTab = 'ever'; render(); } }, '過去に間違ったリスト')),
+    h('section', { class: 'panel' }, ids.length ? h('div', { class: 'scroll' }, h('table', null,
+      h('tr', null, h('th', null, '単語'), h('th', null, '意味'), h('th', null, '状態'), h('th', { class: 'num' }, 'ミス')),
+      ids.map(id => { const c = INDEX[id].card, x = save.cards[id];
+        return h('tr', null, h('td', null, c.q), h('td', null, c.a),
+          h('td', null, x.s ? [chipFor(x.s), h('div', { class: 'info sub' }, x.due <= day ? '今日出せる' : x.due.slice(5).replace('-', '/') + ' から')] : '卒業'),
+          h('td', { class: 'num' }, x.wrong + '回')); })))
+      : h('p', { class: 'sub' }, listTab === 'review' ? '復習リストは空です。' : 'まだ間違えたカードはありません。')));
+}
+
+// ---- ポイント ----
+function pointsView() {
+  const bal = Core.balance(save);
+  const pIn = h('input', { type: 'number', id: 'spend-p', min: '1', max: String(bal), inputmode: 'numeric' });
+  const mIn = h('input', { type: 'text', id: 'spend-m', maxlength: '40', placeholder: '例：おやつ' });
+  const msg = h('p', { class: 'sub' }, '何ポイントで何と交換できるかは、家族で決めてください。');
+  const use = () => {
+    const p = Math.floor(Number(pIn.value));
+    if (!(p >= 1)) { msg.textContent = '使うポイントを1以上の数字で入れてください。'; return; }
+    if (p > bal) { msg.textContent = '残りは' + bal + 'ポイントです。それ以下の数字にしてください。'; return; }
+    save.spent.push({ d: Core.today(), p, memo: mIn.value.trim() }); persist(); render();
+  };
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'head' }, h('h1', null, 'ポイント'), h('button', { class: 'btn small', onclick: () => go('home') }, 'ホームへ')),
+    h('section', { class: 'panel' }, h('div', { class: 'tiles' },
+      h('div', { class: 'tile main' }, h('b', null, bal), h('span', null, '残り（使える分）')),
+      h('div', { class: 'tile' }, h('b', null, save.pts.total), h('span', null, '累計')),
+      h('div', { class: 'tile' }, h('b', null, save.pts.total - bal), h('span', null, '使った分')))),
+    h('section', { class: 'panel' }, h('h2', null, 'ポイントを使う'),
+      h('label', { for: 'spend-p' }, '使うポイント', pIn), h('label', { for: 'spend-m' }, '何に使ったか', mIn),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: bal < 1, onclick: use }, '使ったことを記録する')), msg),
+    h('section', { class: 'panel' }, h('h2', null, '使った記録'),
+      save.spent.length ? h('div', { class: 'scroll' }, h('table', null,
+        h('tr', null, h('th', null, '日付'), h('th', null, '内容'), h('th', { class: 'num' }, 'ポイント'), h('th', null, '')),
+        save.spent.map((x, i) => h('tr', null, h('td', null, x.d.replace(/-/g, '/')), h('td', null, x.memo || '（メモなし）'), h('td', { class: 'num' }, x.p),
+          h('td', null, h('button', { class: 'btn small', onclick: () => { save.spent.splice(i, 1); persist(); render(); } }, '取り消す')))).reverse()))
+        : h('p', { class: 'sub' }, 'まだ使っていません。')));
+}
+
+// ---- 書き出し・読み込み ----
+function dataView() {
+  const out = h('textarea', { id: 'exp', readonly: true }); out.value = JSON.stringify(save);
+  const inp = h('textarea', { id: 'imp', placeholder: '書き出した記録をここに貼り付けます' });
+  const m1 = h('p', { class: 'sub' }, '記録はこのiPadの中だけに保存されています。ときどきファイルに保存して、控えを残してください。');
+  const m2 = h('p', { class: 'sub' }, '読み込むと、今の記録は貼り付けた記録に置き換わります。');
+  const copy = () => { out.select(); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(out.value) : Promise.reject())
+    .then(() => { m1.textContent = 'コピーしました。メモアプリなどに貼り付けて保存してください。'; })
+    .catch(() => { m1.textContent = '自動でコピーできませんでした。上の文字をすべて選択して、手でコピーしてください。'; }); };
+  const saveFile = () => {
+    const a = h('a', { href: URL.createObjectURL(new Blob([out.value], { type: 'application/json' })), download: 'mekuri-kiroku-' + Core.today() + '.json' });
+    document.body.append(a); a.click(); a.remove(); m1.textContent = 'ファイルに保存しました。「ファイル」アプリのダウンロードに入ります。';
+  };
+  const fileIn = h('input', { type: 'file', id: 'impf', accept: '.json,application/json,text/plain', onchange: e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return; f.text().then(t => { inp.value = t; m2.textContent = 'ファイルを読みました。「読み込む」を押すと記録を置き換えます。'; }); } });
+  const load = () => {
+    let data; try { data = JSON.parse(inp.value); } catch (e) { data = null; }
+    if (!data || data.v !== 1 || !data.cards || !data.pts) { m2.textContent = '読み込めませんでした。書き出した記録を、最初から最後までそのまま貼り付けてください。'; return; }
+    dialog = h('div', { class: 'dialog' }, h('div', { class: 'panel' }, h('h2', null, '記録を置き換えますか'),
+      h('p', { class: 'sub' }, '今の記録（累計' + save.pts.total + 'ポイント）を消して、貼り付けた記録（累計' + data.pts.total + 'ポイント）にします。'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn primary', onclick: () => { save = Object.assign(Core.blank(), data); persist(); dialog = null; go('home'); } }, '置き換える'),
+        h('button', { class: 'btn', onclick: () => { dialog = null; render(); } }, 'やめる'))));
+    render();
+  };
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'head' }, h('h1', null, '記録の書き出し・読み込み'), h('button', { class: 'btn small', onclick: () => go('home') }, 'ホームへ')),
+    h('section', { class: 'panel' }, h('h2', null, '書き出し'), h('label', { for: 'exp' }, '今の記録', out),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: saveFile }, 'ファイルに保存する'), h('button', { class: 'btn', onclick: copy }, '記録をコピーする')), m1),
+    h('section', { class: 'panel' }, h('h2', null, '読み込み'), h('label', { for: 'impf' }, '保存したファイルを選ぶ', fileIn), h('label', { for: 'imp' }, 'または、コピーした記録を貼り付ける', inp),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: load }, '読み込む')), m2));
+}
+async function boot() {
+  let p = null; try { p = localStorage.getItem(PASSKEY); } catch (e) {}
+  if (p) {
+    lockBusy = true; lockMsg = '読み込んでいます…'; render();
+    try { await unlock(p); lockBusy = false; lockMsg = ''; view = 'home'; }
+    catch (err) { lockBusy = false; lockMsg = err.message === 'badpass' ? '保存してあった合言葉が合いません。入れ直してください。' : lockError(err); }
+  }
+  render();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+boot();
+</script>
+</body>
+</html>
