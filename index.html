@@ -99,14 +99,15 @@ details summary{cursor:pointer;font-weight:600}
 .face{flex:1 1 45%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:20px;text-align:center;min-height:0}
 .meta{font-size:13px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
 .word{font-family:var(--display);font-weight:900;font-size:clamp(34px,8vw,52px);line-height:1.25;overflow-wrap:anywhere}
-.answer{flex:1 1 55%;position:relative;border-top:2px dashed var(--line);padding:18px 20px;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:0;overflow:hidden}
+.answer{flex:1 1 55%;position:relative;border-top:2px dashed var(--line);padding:18px 20px;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:0}
 .mean{font-family:var(--display);font-weight:700;font-size:clamp(20px,4.6vw,26px);line-height:1.45}
 .note{font-size:15px;color:var(--sub);line-height:1.6}
+.stickwrap{position:absolute;inset:10px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28))}
 .sticker{position:absolute;inset:0;background:var(--sticker);color:var(--on-sticker);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-  font-family:var(--display);font-weight:700;clip-path:inset(0 0 calc(var(--p,0)*100%) 0)}
+  font-family:var(--display);font-weight:700}
 .sticker .arrow{font-size:28px;line-height:1}
-.curl{position:absolute;left:0;right:0;bottom:calc(var(--p,0)*100%);height:var(--c,0px);
-  background:linear-gradient(to top,var(--sticker-back),color-mix(in srgb,var(--sticker-back) 70%,#000));box-shadow:0 8px 12px rgba(0,0,0,.22);pointer-events:none}
+.flapwrap{position:absolute;left:-100%;top:-100%;width:300%;height:300%;pointer-events:none;display:none;filter:drop-shadow(0 5px 9px rgba(0,0,0,.38))}
+.flap{position:absolute;inset:0;background:var(--sticker-back)}
 .stamp{position:absolute;top:14px;font-family:var(--display);font-weight:900;font-size:64px;line-height:1;opacity:0;pointer-events:none}
 .stamp.ok{left:18px;color:var(--maru);transform:rotate(-12deg)}
 .stamp.ng{right:18px;color:var(--batsu);transform:rotate(12deg)}
@@ -277,7 +278,7 @@ function homeView() {
       h('button', { class: 'btn', onclick: () => go('lists') }, '復習リスト・過去に間違ったリスト'),
       h('button', { class: 'btn', onclick: () => go('data') }, '記録の書き出し・読み込み')),
     h('details', { class: 'panel' }, h('summary', null, '使い方とポイントのルール'),
-      h('p', { class: 'sub' }, 'カードを上にスライドするとシールがはがれて答えが出ます。右にスライドで正解、左にスライドで間違い。迷ったら左です。'),
+      h('p', { class: 'sub' }, 'カードを上にスライドするとシールがはがれて答えが出ます。右にスライドで正解、左にスライドで間違い。迷ったら左です。下にスライドすると、1つ前のカードに戻ってやり直せます（戻れるのは1枚分）。'),
       h('div', { class: 'scroll' }, h('table', null,
         h('tr', null, h('th', null, 'カード'), h('th', null, '正解'), h('th', null, '間違い')),
         h('tr', null, h('td', null, '通常'), h('td', null, '1ポイント'), h('td', null, '0ポイント。復習リストへ')),
@@ -319,33 +320,75 @@ function playView() {
     h('div', { class: 'playbar' },
       h('button', { class: 'btn small', onclick: () => { session.toast = null; go(s.i ? 'done' : 'home'); } }, '終了'),
       h('span', { class: 'count' }, s.title + '　' + (s.i + 1) + '／' + s.queue.length),
-      h('button', { class: 'btn small', disabled: !s.undo, onclick: undo }, 'ひとつ戻す')),
+      h('span', { class: 'date' }, '今日 ' + (save.pts.days[Core.today()] || 0) + 'ポイント')),
     h('div', { class: 'stage' },
-      h('article', { class: 'card', id: 'card', style: '--p:' + (s.shown ? 1 : 0) },
+      h('article', { class: 'card', id: 'card' },
         h('div', { class: 'face' },
           h('div', { class: 'meta' }, ref.unit.group + '　' + ref.unit.name, look ? h('span', { class: 'chip' }, '見直し') : chipFor(state)),
           h('div', { class: 'word' }, c.q)),
         h('div', { class: 'answer' },
           h('div', { class: 'mean', 'aria-hidden': s.shown ? null : 'true' }, c.a),
           c.n ? h('div', { class: 'note', 'aria-hidden': s.shown ? null : 'true' }, c.n) : null,
-          h('div', { class: 'sticker' }, h('span', { class: 'arrow' }, '↑'), h('span', null, '上にスライドしてはがす')),
-          h('div', { class: 'curl' })),
+          s.shown ? null : h('div', { class: 'stickwrap' },
+            h('div', { class: 'sticker' }, h('span', { class: 'arrow' }, '↑'), h('span', null, '上にスライドしてはがす')),
+            h('div', { class: 'flapwrap' }, h('div', { class: 'flap' })))),
         h('div', { class: 'stamp ok' }, '○'), h('div', { class: 'stamp ng' }, '×')),
       s.toast ? h('div', { class: 'toast' }, s.toast) : null),
-    h('p', { class: 'hint' }, !s.shown ? '意味を口に出してから、シールをはがします' : look ? '左右どちらにスライドしても次へ進みます' : '右にスライドで正解、左にスライドで間違い'),
+    h('p', { class: 'hint' }, (!s.shown ? '意味を口に出してから、シールをはがします' : look ? '左右どちらにスライドしても次へ進みます' : '右にスライドで正解、左にスライドで間違い') + (s.undo ? '　｜　下にスライドで1つ戻る' : '')),
     h('div', { class: 'controls' }, controls));
 }
 const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function setPeel(el, p) { el.style.setProperty('--p', p); el.style.setProperty('--c', (Math.sin(Math.PI * p) * 26).toFixed(1) + 'px'); }
-function tweenPeel(el, from, to, then) {
-  if (reduce) { setPeel(el, to); then && then(); return; }
-  const t0 = performance.now(), dur = 220;
-  (function step(t) { const k = Math.min(1, (t - t0) / dur); setPeel(el, from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else then && then(); })(t0);
+const REST = 16; // 何もしていないときも、シールの角を少しだけめくっておく
+function clipPoly(pts, M, n, keep) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const A = pts[i], B = pts[(i + 1) % pts.length];
+    const da = ((A[0] - M[0]) * n[0] + (A[1] - M[1]) * n[1]) * keep, db = ((B[0] - M[0]) * n[0] + (B[1] - M[1]) * n[1]) * keep;
+    if (da >= 0) out.push(A);
+    if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); out.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); }
+  }
+  return out;
+}
+// シールの下の角を (vx, vy) だけ引っぱった形にする。折り目より手前は裏返して重ねる
+function setPeelV(el, side, vx, vy) {
+  const sw = el.querySelector('.stickwrap'); if (!sw) return;
+  const st = sw.querySelector('.sticker'), fw = sw.querySelector('.flapwrap'), fl = fw.querySelector('.flap');
+  const W = sw.clientWidth, H = sw.clientHeight, C = [side > 0 ? W : 0, H], len = Math.hypot(vx, vy);
+  el._peel = { side, vx, vy };
+  if (len < 1) { st.style.clipPath = ''; fw.style.display = 'none'; return; }
+  const n = [vx / len, vy / len], M = [C[0] + vx / 2, C[1] + vy / 2], rect = [[0, 0], [W, 0], [W, H], [0, H]];
+  const keep = clipPoly(rect, M, n, 1), peeled = clipPoly(rect, M, n, -1);
+  const poly = a => 'polygon(' + a.map(q => q[0].toFixed(1) + 'px ' + q[1].toFixed(1) + 'px').join(',') + ')';
+  st.style.clipPath = keep.length >= 3 ? poly(keep) : 'polygon(0 0,0 0,0 0)';
+  const refl = peeled.map(q => { const d = (q[0] - M[0]) * n[0] + (q[1] - M[1]) * n[1]; return [q[0] - 2 * d * n[0] + W, q[1] - 2 * d * n[1] + H]; });
+  fw.style.display = refl.length >= 3 ? 'block' : 'none';
+  if (refl.length >= 3) fl.style.clipPath = poly(refl);
+}
+function tweenPeel(el, to, dur, then) {
+  const from = el._peel || { side: 1, vx: -REST, vy: -REST };
+  if (reduce) { setPeelV(el, to.side, to.vx, to.vy); then && then(); return; }
+  const t0 = performance.now();
+  (function step(t) {
+    if (!el.isConnected) { busy = false; return; }
+    const k = Math.min(1, (t - t0) / dur), e = k * k * (3 - 2 * k);
+    setPeelV(el, to.side, from.vx + (to.vx - from.vx) * e, from.vy + (to.vy - from.vy) * e);
+    if (k < 1) requestAnimationFrame(step); else then && then();
+  })(t0);
 }
 function reveal() {
-  if (!session || session.shown) return;
-  const el = document.getElementById('card'); const from = parseFloat(el.style.getPropertyValue('--p')) || 0;
-  session.shown = true; session.toast = null; tweenPeel(el, from, 1, render);
+  if (!session || session.shown || busy) return;
+  const el = document.getElementById('card'), sw = el.querySelector('.stickwrap');
+  const cur = el._peel || { side: 1, vx: -REST, vy: -REST };
+  let dx = cur.vx, dy = cur.vy; if (Math.hypot(dx, dy) < REST * 2) { dx = -cur.side * 0.45; dy = -1; }
+  const L = 2 * Math.hypot(sw.clientWidth, sw.clientHeight) + 20, len = Math.hypot(dx, dy);
+  busy = true; session.toast = null;
+  tweenPeel(el, { side: cur.side, vx: dx / len * L, vy: dy / len * L }, 420, () => { busy = false; session.shown = true; render(); });
+}
+function goBack() {
+  const el = document.getElementById('card'); if (busy || !session || !session.undo) return;
+  busy = true; el.style.transition = reduce ? 'none' : 'transform .18s ease-in, opacity .18s ease-in';
+  el.style.transform = 'translateY(60%)'; el.style.opacity = 0;
+  setTimeout(() => { busy = false; undo(); }, reduce ? 0 : 180);
 }
 let busy = false;
 function fly(correct, dir) {
@@ -372,19 +415,31 @@ function commit(correct) {
 function undo() {
   const s = session; if (!s || !s.undo) return;
   save = JSON.parse(s.undo.save); persist();
-  s.i = s.undo.i; s.ok = s.undo.ok; s.ng = s.undo.ng; s.gained = s.undo.gained; s.undo = null; s.shown = false; s.toast = null;
+  s.i = s.undo.i; s.ok = s.undo.ok; s.ng = s.undo.ng; s.gained = s.undo.gained; s.undo = null; s.shown = true; s.toast = null;
   view = 'play'; render();
 }
 function bindCard() {
   const el = document.getElementById('card'); if (!el) return;
-  let sx = 0, sy = 0, axis = null, active = false, dx = 0, dy = 0;
-  el.addEventListener('pointerdown', e => { if (busy) return; active = true; axis = null; sx = e.clientX; sy = e.clientY; dx = dy = 0; el.style.transition = 'none'; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
+  if (!session.shown) setPeelV(el, 1, -REST, -REST);
+  let sx = 0, sy = 0, axis = null, active = false, dx = 0, dy = 0, side = 1;
+  el.addEventListener('pointerdown', e => {
+    if (busy) return; active = true; axis = null; sx = e.clientX; sy = e.clientY; dx = dy = 0;
+    const r = el.getBoundingClientRect(); side = e.clientX >= r.left + r.width / 2 ? 1 : -1;
+    el.style.transition = 'none'; try { el.setPointerCapture(e.pointerId); } catch (_) {}
+  });
   el.addEventListener('pointermove', e => {
     if (!active) return; dx = e.clientX - sx; dy = e.clientY - sy;
     if (!axis && Math.hypot(dx, dy) > 8) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (axis === 'y' && dy > 0) { // 下にスライド：1つ前に戻る
+      if (!session.shown) setPeelV(el, 1, -REST, -REST);
+      if (session.undo) { el.style.transform = 'translateY(' + dy * 0.6 + 'px)'; el.style.opacity = Math.max(0.3, 1 - dy / 300); }
+      return;
+    }
     if (!session.shown) {
-      if (axis === 'y') setPeel(el, Math.max(0, Math.min(1, -dy / 180)));
-      else if (axis === 'x') el.style.transform = 'translateX(' + dx * 0.12 + 'px)';
+      if (axis === 'y') {
+        el.style.transform = ''; el.style.opacity = ''; const up = -dy;
+        setPeelV(el, side, (dx * 0.8 - side * 0.45 * up) * 1.5 - side * REST, -up * 1.5 - REST);
+      } else if (axis === 'x') el.style.transform = 'translateX(' + dx * 0.12 + 'px)';
     } else if (axis === 'x') {
       el.style.transform = 'translate(' + dx + 'px,' + Math.abs(dx) * 0.05 + 'px) rotate(' + dx / 18 + 'deg)';
       if (session.mode !== 'look') {
@@ -395,10 +450,11 @@ function bindCard() {
   });
   const end = () => {
     if (!active) return; active = false;
+    if (axis === 'y' && dy > 90 && session.undo) { goBack(); return; }
+    el.style.opacity = '';
     if (!session.shown) {
       el.style.transition = 'transform .15s'; el.style.transform = '';
-      const p = parseFloat(el.style.getPropertyValue('--p')) || 0;
-      if (axis === 'y' && p > 0.3) reveal(); else tweenPeel(el, p, 0);
+      if (axis === 'y' && -dy > 70) reveal(); else tweenPeel(el, { side: 1, vx: -REST, vy: -REST }, 180);
     } else if (axis === 'x' && Math.abs(dx) > 90) {
       fly(dx > 0, dx > 0 ? 1 : -1);
     } else {
@@ -410,7 +466,8 @@ function bindCard() {
 }
 document.addEventListener('keydown', e => {
   if (view !== 'play' || dialog || busy) return;
-  if (!session.shown && (e.key === 'ArrowUp' || e.key === ' ')) { e.preventDefault(); reveal(); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); goBack(); }
+  else if (!session.shown && (e.key === 'ArrowUp' || e.key === ' ')) { e.preventDefault(); reveal(); }
   else if (session.shown && e.key === 'ArrowRight') { e.preventDefault(); session.mode === 'look' ? commit(null) : fly(true); }
   else if (session.shown && e.key === 'ArrowLeft') { e.preventDefault(); session.mode === 'look' ? commit(null) : fly(false); }
 });
