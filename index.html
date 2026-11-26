@@ -308,14 +308,25 @@ function groupBox(g, units, gi) {
   d.addEventListener('toggle', () => { openGroups[g] = d.open; try { localStorage.setItem('mekuri-open', JSON.stringify(openGroups)); } catch (e) {} });
   return d;
 }
+// 単元の「今の周で正解した分」だけを消して、最初からやり直す。ポイントと復習リストは変えない
+function askReset(u, done) {
+  dialog = h('div', { class: 'dialog' }, h('div', { class: 'panel' }, h('h2', null, '最初からやり直しますか'),
+    h('p', { class: 'sub' }, '「' + u.name + '」で今の周に正解した' + done + '枚を、まだ出していない状態に戻します。次に始めると、復習リストに入っていないカードが全部出ます。ポイントと復習リストは変わりません。'),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn primary', onclick: () => { save.lap[u.id] = []; persist(); dialog = null; render(); } }, 'やり直す'),
+      h('button', { class: 'btn', onclick: () => { dialog = null; render(); } }, 'やめる'))));
+  render();
+}
 function unitRow(u) {
   const p = Core.progress(save, u), done = p.pool.length - p.rest.length;
   const lapDone = p.pool.length > 0 && p.rest.length === 0;
-  const label = !p.pool.length ? 'すべて復習リスト' : lapDone ? (p.lap + 1) + '周目を始める' : done ? '続きから' : '始める';
+  const label = !p.pool.length ? 'すべて復習リスト' : lapDone ? (p.lap + 1) + '周目を始める' : done ? '続きから（残り' + p.rest.length + '枚）' : '始める';
   return h('div', { class: 'unit' },
     h('div', null, h('div', { class: 'name' }, u.name),
       h('div', { class: 'info' }, p.lap + '周目　正解 ' + done + '／' + p.pool.length + '枚' + (p.review ? '　復習リスト ' + p.review + '枚' : '') + (lapDone ? '　一巡しました' : ''))),
-    h('button', { class: 'btn' + (lapDone ? '' : ' primary'), disabled: !p.pool.length, onclick: () => start('unit', u) }, label),
+    h('div', { class: 'row' },
+      done ? h('button', { class: 'btn small', onclick: () => askReset(u, done) }, 'リセット') : null,
+      h('button', { class: 'btn' + (lapDone ? '' : ' primary'), disabled: !p.pool.length, onclick: () => start('unit', u) }, label)),
     h('div', { class: 'bar' }, h('i', { style: 'width:' + (p.pool.length ? Math.round(done / p.pool.length * 100) : 0) + '%' })));
 }
 
