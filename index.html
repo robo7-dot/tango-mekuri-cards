@@ -88,6 +88,14 @@ textarea,input[type=text],input[type=number]{font:inherit;color:var(--ink);backg
 textarea{min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
 label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:4px}
 details summary{cursor:pointer;font-weight:600}
+.group{display:block}
+.group>summary{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;list-style:none;min-height:32px}
+.group>summary::-webkit-details-marker{display:none}
+.group>summary::before{content:"▽";color:var(--accent);font-size:14px}
+.group[open]>summary::before{content:"△"}
+.group .gname{font-family:var(--display);font-weight:700;font-size:18px}
+.group .ginfo{font-size:13px;color:var(--sub);font-weight:400;font-variant-numeric:tabular-nums;margin-left:auto}
+.group .units{margin-top:14px}
 
 /* 出題画面 */
 .play{height:100%;max-width:560px;margin:0 auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}
@@ -187,7 +195,7 @@ async function unlock(pass) {
   const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(j.salt), iterations: j.iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   let pt; try { pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(j.iv) }, key, b64(j.ct)); } catch (e) { throw new Error('badpass'); }
   const data = JSON.parse(new TextDecoder().decode(pt));
-  UNITS = data.units.slice();
+  const kobun = data.units.slice(); UNITS = [];
   const rows = data.target || [];
   for (let i = 0; i < rows.length; i += 100) {
     const part = rows.slice(i, i + 100);
@@ -195,6 +203,7 @@ async function unlock(pass) {
     UNITS.push({ id: 't-' + (i / 100 + 1), group: g, name: part[0][0] + '〜' + part[part.length - 1][0],
       cards: part.map(r => ({ id: 't' + String(r[0]).padStart(4, '0'), q: String(r[1]), a: String(r[2]), n: '' })) });
   }
+  UNITS = UNITS.concat(kobun); // ターゲットを上、古典単語を下に並べる
   UNITS.forEach(u => u.cards.forEach(c => { INDEX[c.id] = { card: c, unit: u }; }));
 }
 
@@ -273,7 +282,7 @@ function homeView() {
       h('p', { class: 'sub' }, due.length ? '復習は正解で2ポイント。新しいカードより先にやるのがおすすめです。'
         : onList ? '復習リストに' + onList + '枚あります。間違えた次の日から出題されます。' : '復習リストは空です。'),
       h('p', { class: 'sub' }, '見直しはポイントも☆も変わりません。')),
-    Object.keys(groups).map(g => h('section', { class: 'panel' }, h('h2', null, g), groups[g].map(unitRow))),
+    Object.keys(groups).map((g, gi) => groupBox(g, groups[g], gi)),
     h('div', { class: 'nav' },
       h('button', { class: 'btn', onclick: () => go('lists') }, '復習リスト・過去に間違ったリスト'),
       h('button', { class: 'btn', onclick: () => go('data') }, '記録の書き出し・読み込み')),
@@ -285,6 +294,19 @@ function homeView() {
         h('tr', null, h('td', null, '復習（マークなし）'), h('td', null, '2ポイント。復習リストから外れる'), h('td', null, '0ポイント。☆が付く')),
         h('tr', null, h('td', null, '復習（☆）'), h('td', null, '2ポイント。☆が外れる'), h('td', null, '0ポイント。☆のまま')))),
       h('p', { class: 'sub' }, '復習リストのカードは次の日から出題されます。日付は朝4時に切り替わります。')));
+}
+// 章ごとに折りたたむ。開閉の状態は端末に覚えておく（初回は一番上の章だけ開く）
+let openGroups = null;
+function groupBox(g, units, gi) {
+  if (!openGroups) { try { openGroups = JSON.parse(localStorage.getItem('mekuri-open')); } catch (e) {} if (!openGroups || typeof openGroups !== 'object') openGroups = {}; }
+  const open = g in openGroups ? !!openGroups[g] : gi === 0;
+  let done = 0, pool = 0, rev = 0;
+  units.forEach(u => { const p = Core.progress(save, u); done += p.pool.length - p.rest.length; pool += p.pool.length; rev += p.review; });
+  const d = h('details', { class: 'panel group', open: open },
+    h('summary', null, h('span', { class: 'gname' }, g), h('span', { class: 'ginfo' }, '正解 ' + done + '／' + pool + '枚' + (rev ? '　復習リスト ' + rev + '枚' : ''))),
+    h('div', { class: 'units' }, units.map(unitRow)));
+  d.addEventListener('toggle', () => { openGroups[g] = d.open; try { localStorage.setItem('mekuri-open', JSON.stringify(openGroups)); } catch (e) {} });
+  return d;
 }
 function unitRow(u) {
   const p = Core.progress(save, u), done = p.pool.length - p.rest.length;
